@@ -394,6 +394,8 @@ const SPI_CONFIG = [
   {id:'formazione',  nome:'Formazione/Briefing erogati', peso:5, max:5},
 ];
 
+// Peso relativo mostrato a video/export: peso / somma pesi (il calcolo del voto e' invariato)
+const SPI_PESO_TOT = SPI_CONFIG.reduce((s,c)=>s+c.peso,0);
 const TRIMESTRI = ['Q1','Q2','Q3','Q4'];
 
 const BANDE = [
@@ -960,7 +962,7 @@ function renderSPI(anno,trim,sito) {
     const pct=isND?0:(s/5*100);
     const barColor=isND?'#bdc3c7':getBanda(pct).color;
     html+=`<div class="spi-card ${cls}">
-      <div class="spi-header"><span class="spi-name">${spi.nome}</span><span class="spi-peso">peso ${spi.peso}%</span></div>
+      <div class="spi-header"><span class="spi-name">${spi.nome}</span><span class="spi-peso">peso rel. ${(spi.peso/SPI_PESO_TOT*100).toFixed(1).replace('.',',')}%</span></div>
       <div class="spi-score-row"><span class="spi-score ${cls}">${isND?'—':s}</span><span class="spi-max">/ ${spi.max}</span></div>
       <div class="spi-bar-wrap"><div class="spi-bar" style="width:${pct}%;background:${barColor}"></div></div>
       <div class="spi-giudizio" style="color:${barColor}">${isND?'N.E.':getBanda(pct).label}</div>
@@ -2195,10 +2197,10 @@ function exportExcel() {
   // Sheet 1: SPI
   const scores = calcSPI(DATA.audits,DATA.safereports,DATA.preposti);
   const voto = calcVoto(scores);
-  const spiRows = [['INDICE','PESO %','SCORE','MAX','GIUDIZIO']];
+  const spiRows = [['INDICE','PESO RELATIVO %','SCORE','MAX','GIUDIZIO']];
   SPI_CONFIG.forEach(c=>{
     const s=scores[c.id];
-    spiRows.push([c.nome,c.peso,s??'N.E.',c.max,s!==null&&s!==undefined?getBanda(s/5*100).label:'Non esaminato']);
+    spiRows.push([c.nome,parseFloat((c.peso/SPI_PESO_TOT*100).toFixed(1)),s??'N.E.',c.max,s!==null&&s!==undefined?getBanda(s/5*100).label:'Non esaminato']);
   });
   spiRows.push([]);
   spiRows.push(['VOTO FINALE',voto,'','/100',getBanda(voto).label]);
