@@ -12,6 +12,7 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <style>
 :root{
   --blue:#1a4a7a;--blue-mid:#2563a8;--blue-light:#e8f0fa;
@@ -241,6 +242,8 @@ body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--gray-bg);color
     </div>
     <button class="btn-action btn-blue" onclick="loadData()">↻ Aggiorna</button>
     <button class="btn-action btn-green" onclick="exportExcel()">⬇ Excel</button>
+    <button class="btn-action btn-blue" onclick="exportSpeedometerPDF('cantieri')" title="PDF degli speedometer dei cantieri (Somec e fornitori)">📄 PDF Cantieri</button>
+    <button class="btn-action btn-blue" onclick="exportSpeedometerPDF('stabilimento')" title="PDF degli speedometer dello stabilimento (media e reparti)">📄 PDF Stabilimento</button>
     <span class="last-update" id="last-update"></span>
   </div>
 </div>
@@ -1216,12 +1219,9 @@ function renderSpeedometer() {
   }
 }
 
-function renderSpeedometerInto(targetId, sitoFiltro) {
-  const sec = document.getElementById(targetId);
-  if (!sec) return;
-
-  // Calcola voto per sito/impresa dagli audit caricati in DATA_TREND
-  const getVoto = (sito, impresa) => {
+// Voto SPI di un soggetto (Somec se impresa=null, altrimenti un fornitore) su un cantiere.
+// Usata dagli speedometer a video e dall'export PDF.
+function getVotoSoggetto(sito, impresa) {
     const anno2 = parseInt(document.getElementById('f-anno')?.value) || new Date().getFullYear();
     const trim2 = document.getElementById('f-trim')?.value || 'ANNO';
     const isAnnoIntero = trim2==='ANNO'||trim2==='Anno';
@@ -1279,7 +1279,13 @@ function renderSpeedometerInto(targetId, sitoFiltro) {
     if (votiMan.length) return parseFloat((votiMan.reduce((t,v)=>t+v,0)/votiMan.length).toFixed(1));
 
     return null; // N.E. se nessun dato disponibile
-  };
+}
+
+function renderSpeedometerInto(targetId, sitoFiltro) {
+  const sec = document.getElementById(targetId);
+  if (!sec) return;
+
+  const getVoto = getVotoSoggetto;
 
   let html = `<div class="section-title" style="margin-top:24px">🎯 Speedometer SPI — Per Cantiere e Soggetto</div>`;
 
@@ -1338,6 +1344,153 @@ function renderSpeedometerInto(targetId, sitoFiltro) {
   sec.innerHTML = html;
 }
 
+
+// ── EXPORT PDF SPEEDOMETER ────────────────────────────────
+const LOGO_SOMEC_B64 = 'data:image/jpeg;base64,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';
+const PDF_BANDE = [
+  ['GRAV. INSUFFICIENTE','#c0392b','#ffffff'], ['INSUFFICIENTE','#e67e22','#ffffff'],
+  ['SUFFICIENTE','#f1c40f','#1a1e28'],         ['DISCRETO','#a9d18e','#1a1e28'],
+  ['BUONO','#70ad47','#ffffff'],               ['OTTIMO','#375623','#ffffff'],
+];
+const pdfHex = h => [parseInt(h.slice(1,3),16), parseInt(h.slice(3,5),16), parseInt(h.slice(5,7),16)];
+const pdfTxt = s => String(s==null?'':s).replace(/[–—]/g,'-').replace(/·/g,'|').replace(/[^\x20-\x7E -ÿ]/g,'');
+
+// Converte lo SVG dello speedometer (200x160) in JPEG per jsPDF (leggero: il PNG non compresso pesava decine di MB)
+function svgToPng(svg, scale) {
+  return new Promise((resolve, reject) => {
+    // nel PDF lo SVG diventa un'immagine: font esplicito e testi piu grandi per la lettura su carta
+    svg = svg.replace('<svg ', '<svg font-family="Helvetica, Arial, sans-serif" ')
+             .replace('font-size="16"','font-size="21"').replace('font-size="13"','font-size="16"')
+             .replace('font-size="9"','font-size="12"').replace('font-size="8"','font-size="10.5"');
+    const img = new Image();
+    const url = URL.createObjectURL(new Blob([svg], {type:'image/svg+xml;charset=utf-8'}));
+    img.onload = () => {
+      const cv = document.createElement('canvas');
+      cv.width = 200*scale; cv.height = 160*scale;
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0,0,cv.width,cv.height);
+      ctx.drawImage(img, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(url);
+      resolve(cv.toDataURL('image/jpeg', 0.95));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('SVG speedometer non convertibile')); };
+    img.src = url;
+  });
+}
+
+async function exportSpeedometerPDF(tipo) {   // tipo: 'cantieri' | 'stabilimento'
+  if (!window.jspdf) { showToast('⚠️ Libreria PDF non ancora caricata: riprova tra qualche secondo', 4000); return; }
+  const anno = document.getElementById('f-anno').value;
+  const trim = document.getElementById('f-trim').value;
+  const sito = document.getElementById('f-sito').value;
+  const STAB = 'Stabilimento Somec -- sede principale';
+  if (tipo==='cantieri' && sito===STAB) { showToast('⚠️ Per il PDF cantieri imposta Sito = Tutti o un cantiere', 4000); return; }
+  if (tipo==='stabilimento' && sito!=='ALL' && sito!==STAB) { showToast('⚠️ Per il PDF stabilimento imposta Sito = Tutti o Stabilimento', 4000); return; }
+  if (!DATA_TREND || !Object.keys(DATA_TREND).length) { showToast('⚠️ Dati non ancora caricati: premi Aggiorna', 4000); return; }
+
+  showToast('⏳ Generazione PDF...', 8000);
+  try {
+    const {jsPDF} = window.jspdf;
+    const doc = new jsPDF({orientation:'landscape', unit:'mm', format:'a4', compress:true});
+    const W = 297, H = 210, M = 10;
+    const GW = 40, GH = 32, LABW = 28, PERLINE = 6;
+    const TOP = 30, BOTTOM = H - M - 20;
+    const periodo = trim==='ANNO' ? 'Anno '+anno : trim+' '+anno;
+    let y = TOP;
+
+    const newPage = () => { doc.addPage(); y = TOP; };
+
+    // Un blocco = etichetta a sinistra + speedometer che vanno a capo ogni PERLINE
+    // items: [{svg, nota?}]   nota = testo sotto lo speedometer (facoltativo)
+    async function drawBlock(label, items) {
+      const conNote = items.some(i => i.nota);
+      const lineH = GH + (conNote ? 8 : 0);
+      const lines = Math.ceil(items.length / PERLINE);
+      const bh = lines*lineH + 2;
+      if (y + bh > BOTTOM) newPage();
+      const pngs = await Promise.all(items.map(i => svgToPng(i.svg, 3)));
+      doc.setDrawColor(150,150,150); doc.setLineWidth(0.3);
+      doc.rect(M, y, W-2*M, bh, 'S');
+      doc.setFillColor(232,240,250); doc.rect(M, y, LABW, bh, 'F');
+      doc.setDrawColor(150,150,150); doc.rect(M, y, LABW, bh, 'S');
+      doc.setFont('helvetica','bold'); doc.setFontSize(9); doc.setTextColor(26,74,122);
+      const lab = doc.splitTextToSize(pdfTxt(label), LABW-4);
+      doc.text(lab, M+LABW/2, y + bh/2 - (lab.length-1)*2.2 + 1.5, {align:'center'});
+      items.forEach((it, i) => {
+        const gx = M + LABW + (i % PERLINE) * GW + 1;
+        const gy = y + 1 + Math.floor(i / PERLINE) * lineH;
+        doc.addImage(pngs[i], 'JPEG', gx, gy, GW-2, (GW-2)*0.8);
+        if (it.nota) {
+          doc.setFont('helvetica','normal'); doc.setFontSize(5.5); doc.setTextColor(110,118,130);
+          doc.text(doc.splitTextToSize(pdfTxt(it.nota), GW-4).slice(0,3), gx + (GW-2)/2, gy + (GW-2)*0.8 + 1.6, {align:'center'});
+        }
+      });
+      y += bh + 3;
+    }
+
+    let sottotitolo;
+    if (tipo === 'cantieri') {
+      const lista = sito==='ALL' ? CANTIERI_CONFIG : CANTIERI_CONFIG.filter(c => c.sito===sito);
+      sottotitolo = 'Cantieri - Somec e fornitori' + (sito!=='ALL' && lista.length ? ' - '+lista[0].nome : '');
+      for (const c of lista) {
+        const sogg = [{nome:'Somec - '+c.nome, impresa:null}, ...c.fornitori.map(f => ({nome:f, impresa:f}))];
+        await drawBlock(c.nome, sogg.map(s => {
+          const v = getVotoSoggetto(c.sito, s.impresa);
+          return {svg: drawSpeedSVG(v ?? 0, s.nome, v===null)};
+        }));
+      }
+      if (!lista.length) { doc.setFontSize(11); doc.setTextColor(120,120,120); doc.text('Nessun cantiere corrisponde al filtro selezionato.', M, y+6); }
+    } else {
+      sottotitolo = 'Stabilimento Somec - Media e reparti';
+      const reparti = REPARTI_CONFIG.map(r => ({...r, voto: calcVotoReparto(r.id)}));
+      const validi = reparti.filter(r => r.voto!==null);
+      const votoStab = validi.length ? parseFloat((validi.reduce((s,r)=>s+r.voto,0)/validi.length).toFixed(1)) : null;
+      await drawBlock('Stabilimento Somec', [{
+        svg: drawSpeedSVG(votoStab ?? 0, 'Somec Stabilimento', votoStab===null),
+        nota: 'Media su '+validi.length+'/'+reparti.length+' reparti con dati'
+      }]);
+      await drawBlock('Reparti', reparti.map(r => {
+        const inf = REPARTO_INFO[r.id] || {fonti:[]};
+        return {
+          svg: drawSpeedSVG(r.voto ?? 0, r.nome, r.voto===null),
+          nota: r.voto===null ? 'Nessun controllo registrato nel periodo'
+                : inf.fonti.join(', ') + ' | copertura indici ' + inf.copertura + '%'
+        };
+      }));
+    }
+
+    // Intestazione, legenda e piè di pagina su ogni pagina
+    const nPag = doc.getNumberOfPages();
+    const adesso = new Date().toLocaleString('it-IT', {day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+    for (let p = 1; p <= nPag; p++) {
+      doc.setPage(p);
+      doc.setDrawColor(150,150,150); doc.setLineWidth(0.3); doc.rect(M, M, W-2*M, 16, 'S');
+      doc.setFont('helvetica','bold'); doc.setFontSize(13); doc.setTextColor(26,30,40);
+      doc.text('SAFETY PERFORMANCE INDICATORS (S.P.I.) - ' + pdfTxt(periodo), M+4, M+7);
+      doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(26,74,122);
+      doc.text(pdfTxt(sottotitolo), M+4, M+13);
+      doc.addImage(LOGO_SOMEC_B64, 'JPEG', W-M-4-38, M+3.5, 38, 38*59/275);
+      // legenda
+      const ly = H - M - 15, bw = 38;
+      PDF_BANDE.forEach((b, i) => {
+        const bx = M + i*(bw+2);
+        doc.setFillColor(...pdfHex(b[1])); doc.rect(bx, ly, bw, 5.5, 'F');
+        doc.setFont('helvetica','bold'); doc.setFontSize(6.5); doc.setTextColor(...pdfHex(b[2]));
+        doc.text(b[0], bx+bw/2, ly+3.8, {align:'center'});
+      });
+      doc.setFont('helvetica','normal'); doc.setFontSize(7); doc.setTextColor(120,120,120);
+      doc.text('Generato il '+adesso+' - Dashboard HSE Somec Navale', M, H-M-3);
+      doc.text('Pagina '+p+' di '+nPag, W-M, H-M-3, {align:'right'});
+    }
+
+    const sfx = (trim==='ANNO' ? 'Anno' : trim) + '_' + anno;
+    doc.save('SPI_Speedometer_' + (tipo==='cantieri' ? 'Cantieri' : 'Stabilimento') + '_' + sfx + '.pdf');
+    showToast('✅ PDF generato');
+  } catch(e) {
+    console.error(e);
+    showToast('❌ Errore PDF: '+e.message, 5000);
+  }
+}
 
 let AC_FILTRO = {origine:'ALL', natura:'ALL'};
 const NATURA_LBL = {operativa:'Operativa', tecnica:'Tecnica', ambientale:'Ambientale'};
